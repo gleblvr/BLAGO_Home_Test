@@ -67,6 +67,8 @@ jobs:
               if p.suffix == '.js':
                   s = s.replace('location.pathname', 'location.pathname.replace(/^\\/BLAGO_Home_Test(?=\\/|$)/, "")')
               if p.name in ('tourist-app.js','app.js'):
+                  s = s.replace("document.querySelector('link[rel=\"canonical\"]').href = seoUrl.href;", "const canonical = document.querySelector('link[rel=\"canonical\"]'); if (canonical) canonical.href = seoUrl.href;")
+                  s = s.replace("document.querySelector('meta[name=\"description\"]').content = dictionary.metaDescription;", "const description = document.querySelector('meta[name=\"description\"]'); if (description) description.content = dictionary.metaDescription;")
                   s = s.replace("if (staticRoute) { location.assign(staticPath(language, staticProperty) + location.hash); return; }", "if (staticRoute) { location.assign('/BLAGO_Home_Test/' + (" + ("'business/'" if p.name == 'app.js' else "''") + ") + 'static/' + language + '/' + (staticProperty ? encodeURIComponent(staticProperty) + '/' : '') + location.hash); return; }")
               p.write_text(s,encoding='utf-8')
           (root/'robots.txt').write_text('User-agent: *\nDisallow: /\n')
@@ -74,6 +76,37 @@ jobs:
           PY
           test -f _site/index.html
           test ! -f _site/CNAME
+      - name: Verify preview language switching in Chromium
+        run: |
+          mkdir -p /tmp/blago-preview-check
+          ln -s "$PWD/_site" /tmp/blago-preview-check/BLAGO_Home_Test
+          python3 -m http.server 8765 --directory /tmp/blago-preview-check >/tmp/blago-preview-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          node --input-type=module <<'JS'
+          import { chromium } from 'playwright';
+          const browser = await chromium.launch({headless:true});
+          try {
+            for (const section of ['', 'business/']) {
+              for (const route of ['', 'static/he/']) {
+                const page = await browser.newPage();
+                const errors = [];
+                page.on('pageerror', e => errors.push(e.message));
+                await page.goto('http://127.0.0.1:8765/BLAGO_Home_Test/'+section+route+'?lang=he');
+                for (const lang of ['ru','en','he']) {
+                  const before = await page.locator('[data-i18n="navProperties"]').first().textContent();
+                  await page.locator('.language-menu-button').click();
+                  await page.locator('.language-menu-option[data-language="'+lang+'"]').click();
+                  await page.waitForFunction(lang => document.documentElement.lang === lang,lang);
+                  await page.waitForFunction(before => document.querySelector('[data-i18n="navProperties"]')?.textContent !== before,before);
+                  if (!page.url().includes('/BLAGO_Home_Test/')) throw Error('Escaped preview URL');
+                }
+                if (errors.length) throw Error(errors.join('; '));
+                await page.close();
+              }
+            }
+          } finally { await browser.close(); }
+          JS
       - uses: actions/upload-pages-artifact@v3
         with:
           path: source/_site
