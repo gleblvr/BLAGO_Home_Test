@@ -60,8 +60,14 @@ jobs:
                   s = re.sub(r'<head\b[^>]*>', lambda m:m.group(0)+'\n<meta name="robots" content="noindex,nofollow,noarchive">', s, count=1, flags=re.I)
               s = s.replace('https://blago-home.co.il/', 'https://gleblvr.github.io/BLAGO_Home_Test/')
               s = re.sub(r'(["\'\x60(=])/(?!/)(?=(?:business|static|tour|assets|data|property-features|language-flags|asset-overrides|site-assets|config\.js|styles\.css|tourist|app\.js|i18n\.js)(?:[/?.\-]|$))', lambda m:m.group(1)+prefix+'/', s)
+              if p.name == 'tourist-app.js':
+                  s = s.replace('section="/"', 'section="/BLAGO_Home_Test/"')
+              if p.suffix == '.html':
+                  s = re.sub(r'((?:src|href)=["\'])/(?!/|BLAGO_Home_Test/)', lambda m:m.group(1)+prefix+'/', s)
               if p.suffix == '.js':
                   s = s.replace('location.pathname', 'location.pathname.replace(/^\\/BLAGO_Home_Test(?=\\/|$)/, "")')
+              if p.name in ('tourist-app.js','app.js'):
+                  s = s.replace("if (staticRoute) { location.assign(staticPath(language, staticProperty) + location.hash); return; }", "if (staticRoute) { location.assign('/BLAGO_Home_Test/' + (" + ("'business/'" if p.name == 'app.js' else "''") + ") + 'static/' + language + '/' + (staticProperty ? encodeURIComponent(staticProperty) + '/' : '') + location.hash); return; }")
               p.write_text(s,encoding='utf-8')
           (root/'robots.txt').write_text('User-agent: *\nDisallow: /\n')
           (root/'.nojekyll').touch()
