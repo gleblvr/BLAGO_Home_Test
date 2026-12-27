@@ -3,8 +3,8 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-  schedule:
-    - cron: '*/30 * * * *'
+  repository_dispatch:
+    types: [blago-test-push]
 permissions:
   contents: read
   pages: write
