@@ -45,7 +45,7 @@ jobs:
           cp -r static _site/
           cp -r business/static _site/business/
           python3 - <<'PY'
-          import re
+          import re, os
           from pathlib import Path
           root = Path('_site')
           prefix = '/BLAGO_Home_Test'
@@ -70,6 +70,9 @@ jobs:
                   s = s.replace("document.querySelector('link[rel=\"canonical\"]').href = seoUrl.href;", "const canonical = document.querySelector('link[rel=\"canonical\"]'); if (canonical) canonical.href = seoUrl.href;")
                   s = s.replace("document.querySelector('meta[name=\"description\"]').content = dictionary.metaDescription;", "const description = document.querySelector('meta[name=\"description\"]'); if (description) description.content = dictionary.metaDescription;")
                   s = s.replace("if (staticRoute) { location.assign(staticPath(language, staticProperty) + location.hash); return; }", "if (staticRoute) { location.assign('/BLAGO_Home_Test/' + (" + ("'business/'" if p.name == 'app.js' else "''") + ") + 'static/' + language + '/' + (staticProperty ? encodeURIComponent(staticProperty) + '/' : '') + location.hash); return; }")
+              if p.suffix == '.html':
+                  revision = os.environ['GITHUB_SHA'][:12]
+                  s = re.sub(r'((?:src|href)=["\'])([^"\']+\.(?:js|css))(?:\?[^"\']*)?(["\'])', lambda m:m.group(1)+m.group(2)+'?preview='+revision+m.group(3) if not m.group(2).startswith(('http:', 'https:', '//')) else m.group(0), s)
               p.write_text(s,encoding='utf-8')
           (root/'robots.txt').write_text('User-agent: *\nDisallow: /\n')
           (root/'.nojekyll').touch()
