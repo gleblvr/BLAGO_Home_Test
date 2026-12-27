@@ -41,6 +41,7 @@ jobs:
           mkdir _site
           git archive HEAD | tar -x -C _site
           cp index.html tourist-i18n.js _site/
+          cp -r yachting _site/
           rm -rf _site/.github _site/scripts _site/admin _site/setup _site/CNAME _site/sitemap.xml
           cp -r static _site/
           cp -r business/static _site/business/
@@ -71,6 +72,9 @@ jobs:
                   s = s.replace("document.querySelector('meta[name=\"description\"]').content = dictionary.metaDescription;", "const description = document.querySelector('meta[name=\"description\"]'); if (description) description.content = dictionary.metaDescription;")
                   s = s.replace("if (staticRoute) { location.assign(staticPath(language, staticProperty) + location.hash); return; }", "if (staticRoute) { location.assign('/BLAGO_Home_Test/' + (" + ("'business/'" if p.name == 'app.js' else "''") + ") + 'static/' + language + '/' + (staticProperty ? encodeURIComponent(staticProperty) + '/' : '') + location.hash); return; }")
               if p.suffix == '.html':
+                  s = s.replace('href="/BLAGO_Home_Test/yachting/?lang=he"', 'href="/BLAGO_Home_Test/yachting/'+(re.search(r'<html[^>]*lang="(he|en|ru)"',s).group(1) if re.search(r'<html[^>]*lang="(he|en|ru)"',s) else 'he')+'/"')
+                  if 'data-yacht-link' in s:
+                      s = s.replace('</body>', '<script>function syncYachtLink(){document.querySelectorAll("[data-yacht-link]").forEach(a=>a.href="/BLAGO_Home_Test/yachting/"+(document.documentElement.lang||"he")+"/")}new MutationObserver(syncYachtLink).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});syncYachtLink();</script></body>')
                   revision = os.environ['GITHUB_SHA'][:12]
                   s = re.sub(r'((?:src|href)=["\'])([^"\']+\.(?:js|css))(?:\?[^"\']*)?(["\'])', lambda m:m.group(1)+m.group(2)+'?preview='+revision+m.group(3) if not m.group(2).startswith(('http:', 'https:', '//')) else m.group(0), s)
               p.write_text(s,encoding='utf-8')
@@ -107,6 +111,13 @@ jobs:
                 if (errors.length) throw Error(errors.join('; '));
                 await page.close();
               }
+            }
+            for (const lang of ['he','en','ru']) {
+              const page = await browser.newPage();
+              await page.goto('http://127.0.0.1:8765/BLAGO_Home_Test/yachting/'+lang+'/');
+              if (await page.locator('html').getAttribute('lang') !== lang) throw Error('Wrong yacht language');
+              if (await page.locator('a[data-yacht-partner][href^="https://wa.me/"]').count() !== 2) throw Error('Missing yacht contacts');
+              await page.close();
             }
           } finally { await browser.close(); }
           JS
